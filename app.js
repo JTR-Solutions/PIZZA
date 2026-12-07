@@ -1172,20 +1172,89 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // =====================
+  // FASTE QR-KODER FRA REPOET (qr-koder.json)
+  // Virker på alle enheder og forsvinder ikke ved genstart
+  // =====================
+  function visBoks(navn, box) {
+    mpBox.dataset.mobilepayName = navn;
+    mpBox.dataset.mobilepayBox = box;
+    mpBox.querySelector(".mobilepay-code").innerHTML = `
+      ${box ? `<div class="mp-box-nr">${box}</div>` : ""}
+      <div class="mp-box-navn">${navn}</div>
+    `;
+  }
+
+  fetch("qr-koder.json", { cache: "no-cache" })
+    .then(r => (r.ok ? r.json() : []))
+    .catch(() => [])
+    .then(koder => {
+      if (!Array.isArray(koder) || koder.length === 0) return;
+
+      const select = document.createElement("select");
+      select.id = "mpVaelg";
+      select.className = "mp-vaelg";
+
+      koder.forEach((k, i) => {
+        const opt = document.createElement("option");
+        opt.value = String(i);
+        opt.textContent = k.box ? `${k.navn} (${k.box})` : k.navn;
+        select.appendChild(opt);
+      });
+
+      // Hvis der er uploadet en QR i denne browser, kan den også vælges
+      if (localStorage.getItem("mobilepayQR")) {
+        const opt = document.createElement("option");
+        opt.value = "upload";
+        opt.textContent = "📷 Uploadet QR (kun denne enhed)";
+        select.appendChild(opt);
+      }
+
+      function anvend(valg) {
+        if (valg === "upload") {
+          const gemtBoks = JSON.parse(localStorage.getItem("mobilepayBox") || "null");
+          if (gemtBoks) visBoks(gemtBoks.name, gemtBoks.box);
+          qrImage.src = localStorage.getItem("mobilepayQR");
+          deleteBtn.classList.remove("hidden");
+        } else {
+          const k = koder[Number(valg)] || koder[0];
+          visBoks(k.navn, k.box);
+          qrImage.src = k.fil;
+          deleteBtn.classList.add("hidden");
+        }
+        qrImage.classList.remove("hidden");
+      }
+
+      // Husk sidste valg (hvis browseren rydder det, vælges den første)
+      const sidste = localStorage.getItem("mpValgt");
+      if (sidste !== null && [...select.options].some(o => o.value === sidste)) {
+        select.value = sidste;
+      }
+      anvend(select.value);
+
+      select.addEventListener("change", () => {
+        try { localStorage.setItem("mpValgt", select.value); } catch {}
+        anvend(select.value);
+      });
+
+      mpBox.appendChild(select);
+    });
+
+  // =====================
   // PEN CLICK
   // =====================
-  editBtn.addEventListener("click", () => {
-    const valg = confirm(
-      "OK = Ret MobilePay navn/nummer\nAnnuller = Upload QR-kode"
-    );
-
-    // Upload QR
-    if (!valg) {
+  // 📷 Upload QR – åbner filvælgeren direkte.
+  // (Før lå den bag en confirm()-dialog, og så blokerer browseren
+  //  filvælgeren, hvis man er mere end ca. 5 sek. om at svare.)
+  const uploadBtn = document.getElementById("mpQrUploadBtn");
+  if (uploadBtn) {
+    uploadBtn.addEventListener("click", () => {
       qrUpload.value = "";
       qrUpload.click();
-      return;
-    }
+    });
+  }
 
+  // ✏️ Ret navn/nummer
+  editBtn.addEventListener("click", () => {
     // Rediger boks
     const nytNavn = prompt(
       "Navn på MobilePay boks:",
@@ -1235,6 +1304,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         try {
           localStorage.setItem("mobilepayQR", dataUrl);
+          localStorage.setItem("mpValgt", "upload");
         } catch (err) {
           alert("QR-koden kunne ikke gemmes (billedet er for stort).");
           console.error(err);
@@ -1262,6 +1332,7 @@ document.addEventListener("DOMContentLoaded", () => {
     deleteBtn.classList.add("hidden");
 
     localStorage.removeItem("mobilepayQR");
+    localStorage.removeItem("mpValgt");
   });
 
   console.log("✅ MobilePay system loaded cleanly");
