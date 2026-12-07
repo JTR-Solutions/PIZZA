@@ -791,8 +791,10 @@ function åbnInfoPopup(pizza) {
   document.getElementById("modalTitle").textContent =
     `${pizza.nr} – ${pizza.navn}`;
 
-  document.getElementById("modalText").textContent =
-    pizza.beskrivelse || "Ingen beskrivelse";
+  const modalText = document.getElementById("modalText");
+  modalText.style.whiteSpace = "";
+  modalText.style.textAlign = "";
+  modalText.textContent = pizza.beskrivelse || "Ingen beskrivelse";
 
   document.getElementById("infoModal").classList.remove("hidden");
 }
@@ -820,6 +822,85 @@ document.getElementById("nulstilBtn").onclick = () => {
 function gemBestillinger() {
   localStorage.setItem("pizzaBestillinger", JSON.stringify(bestillinger));
 }
+
+// =========================
+// ÅRSSTATISTIK
+// =========================
+function hentStatistik() {
+  try {
+    return JSON.parse(localStorage.getItem("pizzaStatistik")) || {};
+  } catch {
+    return {};
+  }
+}
+
+function gemIStatistik(totalPizzaer, totalPris) {
+  // Undgå at samme ordre tælles to gange, hvis der trykkes "Klar" igen
+  const signatur = JSON.stringify(
+    bestillinger.map(b => [b.navn, b.pizza && b.pizza.nr, b.kommentar])
+  );
+  if (localStorage.getItem("sidstTalteOrdre") === signatur) return;
+
+  const stat = hentStatistik();
+  const aar = String(new Date().getFullYear());
+
+  if (!stat[aar]) {
+    stat[aar] = { ordrer: 0, pizzaer: 0, beloeb: 0, fordeling: {} };
+  }
+
+  stat[aar].ordrer += 1;
+  stat[aar].pizzaer += totalPizzaer;
+  stat[aar].beloeb += totalPris;
+
+  bestillinger.forEach(b => {
+    const nr = b.pizza.nr;
+    if (!stat[aar].fordeling[nr]) {
+      stat[aar].fordeling[nr] = { navn: b.pizza.navn, antal: 0 };
+    }
+    stat[aar].fordeling[nr].antal++;
+  });
+
+  localStorage.setItem("pizzaStatistik", JSON.stringify(stat));
+  localStorage.setItem("sidstTalteOrdre", signatur);
+}
+
+function visStatistik() {
+  const stat = hentStatistik();
+  const aarListe = Object.keys(stat).sort().reverse();
+
+  let tekst;
+  if (aarListe.length === 0) {
+    tekst = "Der er ikke afsluttet nogen ordrer endnu.";
+  } else {
+    tekst = aarListe
+      .map(aar => {
+        const s = stat[aar];
+        const top = Object.entries(s.fordeling)
+          .sort((a, b) => b[1].antal - a[1].antal)
+          .slice(0, 5)
+          .map(([nr, d]) => `   ${d.antal}x  Nr. ${nr} – ${d.navn}`)
+          .join("\n");
+
+        return (
+          `📅 ${aar}\n` +
+          `🍕 Pizzaer: ${s.pizzaer}\n` +
+          `🧾 Ordrer: ${s.ordrer}\n` +
+          `💰 Beløb: ${s.beloeb} kr.\n` +
+          `Mest bestilte:\n${top}`
+        );
+      })
+      .join("\n\n");
+  }
+
+  document.getElementById("modalTitle").textContent = "📊 Pizzastatistik";
+  const modalText = document.getElementById("modalText");
+  modalText.style.whiteSpace = "pre-line";
+  modalText.style.textAlign = "left";
+  modalText.textContent = tekst;
+  document.getElementById("infoModal").classList.remove("hidden");
+}
+
+document.getElementById("statistikBtn").onclick = visStatistik;
 
 // ===== opdater listevisning ved reload =====
 document.addEventListener("DOMContentLoaded", () => {
@@ -906,6 +987,9 @@ const samletMailListe = (() => {
     })
     .join("\n");
 })();
+
+// ===== GEM I ÅRSSTATISTIK =====
+gemIStatistik(totalPizzaer, totalPris);
 
 // ===== SEND MAIL (KUN EFTER OK)
 fetch("https://formspree.io/f/xnjneddp", {
