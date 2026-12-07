@@ -725,7 +725,8 @@ font-weight: 600;
   grid-template-columns: 1fr 160px;
   grid-template-areas:
     "title qr"
-    "code  qr";
+    "code  qr"
+    "vaelg vaelg";
 
   gap: 16px;
   align-items: start;
@@ -889,4 +890,16 @@ font-weight: 600;
   background: white;
   padding: 20px;
   border-radius: 16px;
+}
+
+/* Valg af QR-kode / MobilePay boks */
+.mp-vaelg {
+  grid-area: vaelg;
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 15px;
+  border: 2px solid #5b7cfa;
+  border-radius: 10px;
+  background: #ffffff;
+  cursor: pointer;
 }
