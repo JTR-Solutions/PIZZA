@@ -1130,7 +1130,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // =====================
-  // QR UPLOAD
+  // QR UPLOAD (skaleres ned før den gemmes)
   // =====================
   qrUpload.addEventListener("change", () => {
     const file = qrUpload.files[0];
@@ -1138,13 +1138,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const reader = new FileReader();
     reader.onload = () => {
-      qrImage.src = reader.result;
-      qrImage.classList.remove("hidden");
-      deleteBtn.classList.remove("hidden");
+      const img = new Image();
+      img.onload = () => {
+        const max = 500; // QR-koden skal ikke være større
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
 
-      localStorage.setItem("mobilepayQR", reader.result);
+        const dataUrl = canvas.toDataURL("image/png");
+
+        try {
+          localStorage.setItem("mobilepayQR", dataUrl);
+        } catch (err) {
+          alert("QR-koden kunne ikke gemmes (billedet er for stort).");
+          console.error(err);
+          return;
+        }
+
+        qrImage.src = dataUrl;
+        qrImage.classList.remove("hidden");
+        deleteBtn.classList.remove("hidden");
+      };
+      img.onerror = () => alert("Billedet kunne ikke indlæses.");
+      img.src = reader.result;
     };
-
     reader.readAsDataURL(file);
   });
 
@@ -1177,5 +1196,3 @@ function openQrOverlay(src) {
 function closeQrOverlay() {
   document.getElementById("qrOverlay").style.display = "none";
 }
-
-
