@@ -1132,49 +1132,14 @@ printWindow.document.close();
 
 };
 // =========================
-// MOBILEPAY + QR SYSTEM (CLEAN + STABLE)
+// MOBILEPAY – VALG AF QR-KODE (PIZZA TIME 1/2/3)
+// QR-koderne ligger som filer i repoet og står i qr-koder.json
 // =========================
 document.addEventListener("DOMContentLoaded", () => {
   const mpBox = document.querySelector(".mobilepay-box");
-  const editBtn = document.querySelector(".mobilepay-edit");
-  const qrUpload = document.getElementById("mpQrUpload");
   const qrImage = document.getElementById("mpQrImage");
-  const deleteBtn = document.getElementById("mpQrDelete");
+  if (!mpBox || !qrImage) return;
 
-  if (!mpBox || !editBtn || !qrUpload || !qrImage || !deleteBtn) {
-    console.warn("❌ MobilePay elements missing");
-    return;
-  }
-
-
-  // =====================
-  // LOAD SAVED BOX
-  // =====================
-  const gemt = JSON.parse(localStorage.getItem("mobilepayBox"));
-  if (gemt) {
-    mpBox.dataset.mobilepayName = gemt.name;
-    mpBox.dataset.mobilepayBox = gemt.box;
-
-    mpBox.querySelector(".mobilepay-code").innerHTML = `
-      <div class="mp-box-nr">${gemt.box}</div>
-      <div class="mp-box-navn">${gemt.name}</div>
-    `;
-  }
-
-  // =====================
-  // LOAD SAVED QR
-  // =====================
-  const gemtQR = localStorage.getItem("mobilepayQR");
-  if (gemtQR) {
-    qrImage.src = gemtQR;
-    qrImage.classList.remove("hidden");
-    deleteBtn.classList.remove("hidden");
-  }
-
-  // =====================
-  // FASTE QR-KODER FRA REPOET (qr-koder.json)
-  // Virker på alle enheder og forsvinder ikke ved genstart
-  // =====================
   function visBoks(navn, box) {
     mpBox.dataset.mobilepayName = navn;
     mpBox.dataset.mobilepayBox = box;
@@ -1201,31 +1166,16 @@ document.addEventListener("DOMContentLoaded", () => {
         select.appendChild(opt);
       });
 
-      // Hvis der er uploadet en QR i denne browser, kan den også vælges
-      if (localStorage.getItem("mobilepayQR")) {
-        const opt = document.createElement("option");
-        opt.value = "upload";
-        opt.textContent = "📷 Uploadet QR (kun denne enhed)";
-        select.appendChild(opt);
-      }
-
       function anvend(valg) {
-        if (valg === "upload") {
-          const gemtBoks = JSON.parse(localStorage.getItem("mobilepayBox") || "null");
-          if (gemtBoks) visBoks(gemtBoks.name, gemtBoks.box);
-          qrImage.src = localStorage.getItem("mobilepayQR");
-          deleteBtn.classList.remove("hidden");
-        } else {
-          const k = koder[Number(valg)] || koder[0];
-          visBoks(k.navn, k.box);
-          qrImage.src = k.fil;
-          deleteBtn.classList.add("hidden");
-        }
+        const k = koder[Number(valg)] || koder[0];
+        visBoks(k.navn, k.box);
+        qrImage.src = k.fil;
         qrImage.classList.remove("hidden");
       }
 
       // Husk sidste valg (hvis browseren rydder det, vælges den første)
-      const sidste = localStorage.getItem("mpValgt");
+      let sidste = null;
+      try { sidste = localStorage.getItem("mpValgt"); } catch {}
       if (sidste !== null && [...select.options].some(o => o.value === sidste)) {
         select.value = sidste;
       }
@@ -1238,104 +1188,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       mpBox.appendChild(select);
     });
-
-  // =====================
-  // PEN CLICK
-  // =====================
-  // 📷 Upload QR – åbner filvælgeren direkte.
-  // (Før lå den bag en confirm()-dialog, og så blokerer browseren
-  //  filvælgeren, hvis man er mere end ca. 5 sek. om at svare.)
-  const uploadBtn = document.getElementById("mpQrUploadBtn");
-  if (uploadBtn) {
-    uploadBtn.addEventListener("click", () => {
-      qrUpload.value = "";
-      qrUpload.click();
-    });
-  }
-
-  // ✏️ Ret navn/nummer
-  editBtn.addEventListener("click", () => {
-    // Rediger boks
-    const nytNavn = prompt(
-      "Navn på MobilePay boks:",
-      mpBox.dataset.mobilepayName || ""
-    );
-    if (!nytNavn) return;
-
-    const nytNummer = prompt(
-      "MP BOX nummer:",
-      mpBox.dataset.mobilepayBox || ""
-    );
-    if (!nytNummer) return;
-
-    mpBox.dataset.mobilepayName = nytNavn;
-    mpBox.dataset.mobilepayBox = nytNummer;
-
-    mpBox.querySelector(".mobilepay-code").innerHTML = `
-      <div class="mp-box-nr">${nytNummer}</div>
-      <div class="mp-box-navn">${nytNavn}</div>
-    `;
-
-    localStorage.setItem(
-      "mobilepayBox",
-      JSON.stringify({ name: nytNavn, box: nytNummer })
-    );
-  });
-
-  // =====================
-  // QR UPLOAD (skaleres ned før den gemmes)
-  // =====================
-  qrUpload.addEventListener("change", () => {
-    const file = qrUpload.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const max = 500; // QR-koden skal ikke være større
-        const scale = Math.min(1, max / Math.max(img.width, img.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-
-        const dataUrl = canvas.toDataURL("image/png");
-
-        try {
-          localStorage.setItem("mobilepayQR", dataUrl);
-          localStorage.setItem("mpValgt", "upload");
-        } catch (err) {
-          alert("QR-koden kunne ikke gemmes (billedet er for stort).");
-          console.error(err);
-          return;
-        }
-
-        qrImage.src = dataUrl;
-        qrImage.classList.remove("hidden");
-        deleteBtn.classList.remove("hidden");
-      };
-      img.onerror = () => alert("Billedet kunne ikke indlæses.");
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-
-  // =====================
-  // DELETE QR
-  // =====================
-  deleteBtn.addEventListener("click", () => {
-    if (!confirm("Vil du fjerne QR-koden?")) return;
-
-    qrImage.src = "";
-    qrImage.classList.add("hidden");
-    deleteBtn.classList.add("hidden");
-
-    localStorage.removeItem("mobilepayQR");
-    localStorage.removeItem("mpValgt");
-  });
-
-  console.log("✅ MobilePay system loaded cleanly");
 });
 
 function openQrOverlay(src) {
